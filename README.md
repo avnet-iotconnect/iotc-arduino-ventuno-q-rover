@@ -412,9 +412,8 @@ in the /IOTCONNECT console:
 
 <img src="media/dashboard-drive.png" width="700"/>
 
-<!-- Link placeholder: the hosted dashboard URL, once it's deployed -->
 You can use this AWS-hosted dashboard to drive the rover. Open
-[the dashboard](HOSTED_DASHBOARD_URL) and
+[the dashboard](https://ggdhq09rvj.execute-api.us-east-1.amazonaws.com) and
 sign in with your own /IOTCONNECT solution key, environment, email and password.
 
 The dashboard has three panels:
