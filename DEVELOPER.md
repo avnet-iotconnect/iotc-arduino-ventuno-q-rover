@@ -21,12 +21,15 @@ container with the app folder mounted at `/app`.
 | `app/app.yaml` | App name and description shown by App Lab |
 | `app/sketch/sketch.ino` | Wheel-to-channel map, speed ramp, auto-stop, and the `drive`, `stop`, `status` and `is_ready` Bridge calls |
 | `app/sketch/sketch.yaml` | Board platform and the Adafruit libraries the sketch builds with |
-| `app/python/main.py` | /IOTCONNECT connection, command queue, telemetry every 10 seconds |
+| `app/python/main.py` | /IOTCONNECT connection, command queue, telemetry every 10 seconds and after each command |
 | `app/python/rover_commands.py` | Command parsing, mecanum mixing and trim. It has no /IOTCONNECT or Bridge imports, so it runs on a PC too |
 | `app/python/requirements.txt` | Python packages, installed into the app's container on first start |
-| `tools/setup_rover.sh` / `.ps1` | Run on the PC. Send `tools/board_setup.sh` and the app to the board over SSH |
-| `tools/board_setup.sh` | Runs on the board. Creates the certificate, then builds and starts the app |
-| `tools/make_download_zip.sh` | Builds `dist/ventuno-q-rover.zip`, the user download from the README's step 2 |
+| `app/python/command_delivery.py` | Drops duplicate and late copies of the commands the dashboard tags |
+| `tools/install.sh` | Runs on the board. Installs the app, then builds and starts it |
+| `tools/iotconnect.sh` | Runs on the board. Creates the certificate, installs `iotcDeviceConfig.json`, prints the connection status |
+| `tools/make_download_zip.sh` | Builds `dist/ventuno-q-rover-<version>.zip`, the download from the README's step 4 |
+| `dashboard/` | The /IOTCONNECT Solution, its page and backend. See [dashboard/README.md](dashboard/README.md) |
+| `tests/` | Tests for the command handling and the Solution's backend, which run on a PC |
 | `templates/ventuno-rover-template.json` | /IOTCONNECT device template (code `vqrover`) |
 
 ### Motor Control
@@ -61,11 +64,12 @@ All four are scaled down together if any is over 100%. Each wheel's trim then sc
 ```
 
 To use a different wiring, or to make the other end of the rover the front, change the channel numbers
-and the `is_reversed` flags, then re-run the install step of the setup script.
+and the `is_reversed` flags, then install the app again (see [Working on the Board](#working-on-the-board)).
 
 ## Rover Commands
 
-Every command is acknowledged. A rejected command's acknowledgement carries the expected usage.
+Every command is acknowledged, and its outcome is also sent as telemetry.
+A rejected command's acknowledgement carries the expected usage.
 Speeds are percent of full speed. `ms` is optional, from 1 to 10000, and defaults to 1000.
 
 | Command | Arguments | Action |
@@ -81,19 +85,28 @@ Speeds are percent of full speed. `ms` is optional, from 1 to 10000, and default
 | `trim` | `fl fr rl rr`, or `a b` for the two diagonal pairs, each 50-100 | Sets each wheel's speed trim. Saved in `trim.json` in the app folder |
 | `diag` | | Returns the motor shield status and each wheel's current duty in the acknowledgement |
 
+### Command Delivery
+
+/IOTCONNECT sometimes delivers a command seconds late, or only when the next one is sent. The dashboard adds the tag
+`#<id>@<send time>` to the end of each command and sends it again with the same id every 3 seconds, up to 4 times,
+until the rover's `cmd` telemetry shows that id. The rover runs only the first copy. It skips a copy that arrives more
+than 5 seconds after it was sent, or after a newer command ran. The dashboard adds tags only for a rover whose
+`version` telemetry says "tagged commands". Commands without a tag always run.
 
 ## Telemetry
 
-Published every 10 seconds while connected:
+Published every 10 seconds while connected, and half a second after each command:
 
 | Field | Type | Meaning |
 |---|---|---|
 | `drv` | INTEGER | Motor shield status (`0` not found on I2C, `1` OK) |
-| `cmd` | STRING | The last command the rover accepted |
+| `cmd` | STRING | The last command received, with its delivery tag |
+| `cmd_result` | STRING | The outcome of that command, `ok: ...` or `failed: <reason>` |
 | `up` | INTEGER | Seconds since the rover app started |
 | `tfl` / `tfr` / `trl` / `trr` | INTEGER | Speed trim (%) of each wheel |
+| `version` | STRING | Rover app version |
 
-The web dashboard's live indicator looks for the `drv` field to find the rover's telemetry messages.
+The dashboard's live indicator looks for the `drv` field to find the rover's telemetry messages.
 
 ## Working on the Board
 
@@ -105,25 +118,35 @@ With SSH access to the board (`ssh arduino@arduino.local`):
 | Stop / start the app | `arduino-app-cli app stop user:rover`, `arduino-app-cli app start user:rover` |
 | Check the Wi-Fi connection | `nmcli device status` |
 
-To try a change, edit the files in this repository and re-run the install step of the setup script.
-It copies the app over, rebuilds the sketch and restarts the app.
-`trim.json` and the device certificate on the board are kept.
+The running app checks for a new certificate or `iotcDeviceConfig.json` every 2 seconds, and reconnects when either
+changes. It writes its Unique ID to `connected-as.txt` while connected, which `iotconnect.sh` reads.
 
-`rover_commands.py` can be checked on a PC without the board:
+To try a change, copy the repository's `app` and `tools` folders to the board and install from there:
 
 ```bash
-cd app/python
-python3 -c "from rover_commands import mix; print(mix(50, 0, 50))"
+ssh arduino@<board-ip> mkdir -p rover-dev
+scp -r app tools arduino@<board-ip>:rover-dev/
+ssh arduino@<board-ip> bash rover-dev/tools/install.sh
+```
+
+`trim.json`, the device certificate and the configuration on the board are kept.
+
+Run the tests on a PC, without the board:
+
+```bash
+python3 -m unittest discover -s tests
 ```
 
 ## Download ZIP
 
-The README's step 2 has users download `ventuno-q-rover.zip` instead of cloning the repository.
-Rebuild it and upload it again after changing any file in `app/`, `tools/` or `templates/`:
+The README's step 4 has users download `ventuno-q-rover-<version>.zip` onto the board.
+After changing any file in `app/`, or `install.sh` or `iotconnect.sh` in `tools/`:
 
-```bash
-bash tools/make_download_zip.sh
-aws s3 cp dist/ventuno-q-rover.zip s3://avnetpublicaccess/ventuno-q-rover.zip
-```
+1. Raise `VERSION` in `app/python/main.py`, and the version in the README's download commands.
+   Keep "(tagged commands)" in `VERSION`.
+2. Build and upload the ZIP:
 
-Add any new file the user needs on their PC to the `FILES` list in `tools/make_download_zip.sh`.
+   ```bash
+   bash tools/make_download_zip.sh
+   aws s3 cp dist/ventuno-q-rover-2.0.0.zip s3://avnetpublicaccess/ventuno-q-rover-2.0.0.zip
+   ```

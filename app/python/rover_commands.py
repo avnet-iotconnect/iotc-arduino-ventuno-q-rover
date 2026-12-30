@@ -69,14 +69,13 @@ _DIRECTIONS = {
 
 
 class Rover:
-    # Holds the trim and last command. drive_cb(wheels, duration_ms) and stop_cb() reach the
-    # motors, and are the only side effects.
+    # Holds the trim. drive_cb(wheels, duration_ms) and stop_cb() reach the motors, and are the
+    # only side effects.
     def __init__(self, drive_cb, stop_cb, status_cb, trim=None):
         self.drive_cb = drive_cb
         self.stop_cb = stop_cb
         self.status_cb = status_cb
         self.trim = list(trim) if trim else [100, 100, 100, 100]
-        self.last_command = ""
 
     def _drive(self, wheels, duration_ms):
         self.drive_cb(apply_trim(wheels, self.trim), duration_ms)
@@ -84,11 +83,6 @@ class Rover:
     # Returns the ack message on success, and raises CommandError with the usage on failure.
     def handle(self, name, args):
         args = list(args or [])
-        message = self._run(name, args)
-        self.last_command = " ".join([name] + [str(a) for a in args])
-        return message
-
-    def _run(self, name, args):
         if name == "stop":
             self.stop_cb()
             return "stopped"
@@ -110,29 +104,29 @@ class Rover:
             _check_range([speed], 0, 100, usage)
             forward, right, rotate = (m * speed for m in _DIRECTIONS[name])
             self._drive(mix(forward, right, rotate), duration_ms)
-            return "ok"
+            return "driving"
         if name == "move":
             usage = f"move <forward> <right> [ms], each -100-100, ms 1-{MAX_DURATION_MS}"
             (forward, right), duration_ms = _split_duration(_ints(args, usage), 2, usage)
             _check_range([forward, right], -100, 100, usage)
             self._drive(mix(forward, right, 0), duration_ms)
-            return "ok"
+            return "driving"
         if name == "drive":
             usage = f"drive <forward> <right> <rotate> [ms], each -100-100, ms 1-{MAX_DURATION_MS}"
             values, duration_ms = _split_duration(_ints(args, usage), 3, usage)
             _check_range(values, -100, 100, usage)
             self._drive(mix(*values), duration_ms)
-            return "ok"
+            return "driving"
         if name == "pairs":
             usage = "pairs <fl+rr> <fr+rl> [ms], each -100-100"
             (a, b), duration_ms = _split_duration(_ints(args, usage), 2, usage)
             _check_range([a, b], -100, 100, usage)
             self._drive([a, b, b, a], duration_ms)
-            return "ok"
+            return "driving"
         if name == "wheels":
             usage = "wheels <fl> <fr> <rl> <rr> [ms], each -100-100"
             values, duration_ms = _split_duration(_ints(args, usage), 4, usage)
             _check_range(values, -100, 100, usage)
             self._drive(values, duration_ms)
-            return "ok"
+            return "driving"
         raise CommandError(f"unknown command {name}")

@@ -21,12 +21,21 @@
         "iam:AttachRolePolicy",
         "iam:PassRole",
         "iam:CreatePolicy",
-        "iam:TagRole"
+        "iam:TagRole",
+        "iam:DeleteRolePolicy"
       ],
       "Resource": [
-        "arn:aws:iam::*:role/vq-rover-dashboard-*",
-        "arn:aws:iam::*:policy/vq-rover-dashboard-*"
+        "arn:aws:iam::*:role/vq-rover-solution-*",
+        "arn:aws:iam::*:policy/vq-rover-solution-*"
       ]
+    },
+    {
+      "Sid": "PortalSecretLookup",
+      "Effect": "Allow",
+      "Action": [
+        "secretsmanager:DescribeSecret"
+      ],
+      "Resource": "arn:aws:secretsmanager:*:*:secret:xgoduck-portal/*"
     }
   ]
 }

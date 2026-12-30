@@ -13,7 +13,14 @@
   {
    "name": "cmd",
    "type": "STRING",
-   "description": "Last command the rover accepted",
+   "description": "Last command received",
+   "unit": "",
+   "aggregateTypes": []
+  },
+  {
+   "name": "cmd_result",
+   "type": "STRING",
+   "description": "Outcome of the last command, \"ok: ...\" or \"failed: <reason>\"",
    "unit": "",
    "aggregateTypes": []
   },
@@ -50,6 +57,13 @@
    "type": "INTEGER",
    "description": "Rear-right wheel speed trim, percent of commanded speed",
    "unit": "%",
+   "aggregateTypes": []
+  },
+  {
+   "name": "version",
+   "type": "STRING",
+   "description": "Rover app version",
+   "unit": "",
    "aggregateTypes": []
   }
  ],

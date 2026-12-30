@@ -24,6 +24,9 @@ app/iotcDeviceConfig.json
 # Per-rover trim, saved by the app at runtime
 app/trim.json
 
+# Connection state, written by the app at runtime
+app/connected-as.txt
+
 # Arduino App Lab build cache
 app/.cache/
 

@@ -1,20 +1,21 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mecanum Rover Dashboard</title>
+<title>VENTUNO Q Rover · Avnet /IOTCONNECT</title>
 <style>
-/* Same palette and theming as the iotc-mchp-dspic33ck-lvmcb dashboard. Dark
-   is the default (a hardware demo is usually viewed in a dim room); light is
-   a manual opt-in via the toggle, remembered in localStorage. */
+/* Same palette, theming and layout as the XGO-Duck /IOTCONNECT Solution. Avnet green is the accent:
+   --accent is for links, highlights and focus. Buttons are outlines in their text colour
+   (see "button" below). Dark is the default, light is a manual opt-in via the toggle,
+   remembered in localStorage. */
 :root{
  --surface-1:#1a1a19;--page:#0d0d0d;--text-primary:#fff;--text-secondary:#c3c2b7;--text-muted:#898781;
- --grid:#2c2c2a;--border:rgba(255,255,255,.10);
- --series-1:#3987e5;--good:#0ca30c;--warning:#fab219;--critical:#e66767;
+ --grid:#2c2c2a;--axis:#383835;--border:rgba(255,255,255,.10);
+ --series-1:#3987e5;--accent:#35b56f;--on-accent:#0d0d0d;--btn-go:#35b56f;--btn-gold:#f2c230;--good:#0ca30c;--warning:#fab219;--critical:#e66767;
  color-scheme:dark;
 }
 :root[data-theme="light"]{
  --surface-1:#fcfcfb;--page:#f9f9f7;--text-primary:#0b0b0b;--text-secondary:#52514e;--text-muted:#898781;
- --grid:#e1e0d9;--border:rgba(11,11,11,.10);
- --series-1:#2a78d6;--good:#0ca30c;--warning:#c98a00;--critical:#d03b3b;
+ --grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);
+ --series-1:#2a78d6;--accent:#16864a;--on-accent:#fff;--btn-go:#16864a;--btn-gold:#9a6b00;--good:#0ca30c;--warning:#c98a00;--critical:#d03b3b;
  color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -22,7 +23,7 @@ body{margin:0;background:var(--page);color:var(--text-primary);
      font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
 .wrap{max-width:1200px;margin:0 auto;padding:18px 16px 50px}
 .brand{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.3px;white-space:nowrap}
-.brand .slash{color:var(--series-1);font-weight:700}
+.brand .slash{color:var(--accent);font-weight:700}
 .brand .prod{font-weight:600;color:var(--text-secondary);font-size:.92rem}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0 16px;
        border-bottom:1px solid var(--border);margin-bottom:16px}
@@ -33,15 +34,22 @@ select{background:var(--surface-1);color:var(--text-primary);border:1px solid va
      background:var(--surface-1);color:var(--text-muted);white-space:nowrap}
 .pill.live{color:var(--good);border-color:var(--good)}
 .pill.dead{color:var(--critical);border-color:var(--critical)}
-button{background:var(--series-1);color:#fff;border:0;border-radius:8px;padding:9px 14px;
-      font:600 .9rem inherit;cursor:pointer}
-button:hover:not(:disabled){filter:brightness(1.1)}
+/* Every button is an outline: no fill, and the border takes the text colour (currentColor).
+   Blue by default; .go green, .red red, .gold gold, .ghost the plain text colour. Hover adds a faint fill. */
+button{background:transparent;color:var(--series-1);border:1.5px solid currentColor;border-radius:8px;padding:10px 14px;
+      font-family:inherit;font-weight:600;font-size:.9rem;cursor:pointer}
+button:hover:not(:disabled){background:color-mix(in srgb,currentColor 14%,transparent)}
 button:disabled{opacity:.5;cursor:not-allowed}
-button.ghost{background:transparent;border:1px solid var(--border);color:var(--text-primary)}
-button.red{background:var(--critical)}
+button.ghost{color:var(--text-primary)}
+button.go{color:var(--btn-go)}
+button.gold{color:var(--btn-gold)}
+button.red{color:var(--critical)}
+textarea{background:var(--page);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;
+      padding:9px 11px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;width:100%;min-height:120px;resize:vertical}
 input{background:var(--page);color:var(--text-primary);border:1px solid var(--border);
       border-radius:8px;padding:9px 11px;font:inherit;width:100%}
-input:focus{outline:2px solid var(--series-1);outline-offset:1px}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--accent)}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
 label{display:block;font-size:.78rem;color:var(--text-secondary);margin:9px 0 4px;font-weight:600}
 .card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
 .card h2{margin:0 0 4px;font-size:.85rem;letter-spacing:.4px;text-transform:uppercase;color:var(--text-secondary)}
@@ -49,23 +57,54 @@ label{display:block;font-size:.78rem;color:var(--text-secondary);margin:9px 0 4p
 .shell{display:grid;gap:14px}.shell>*{min-width:0}
 @media(min-width:1020px){.shell{grid-template-columns:1fr 300px;align-items:start}
  .rail{position:sticky;top:14px;max-height:calc(100vh - 28px);display:flex;flex-direction:column}}
-/* ---- command cards: a button with its parameter bubbles underneath ---- */
-.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.adv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
-.cmd{background:var(--page);border:1px solid var(--border);border-radius:10px;padding:8px;
-     display:flex;flex-direction:column;gap:7px;min-width:0}
-.cmd>button{width:100%;padding:12px 6px;font-size:.92rem}
-.cmd>button .arrow{display:block;font-size:1.35rem;line-height:1.1}
-.cmd.stop{justify-content:center}
-.cmd.stop>button{flex:1;font-size:1rem}
-.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px}
-.param{display:flex;flex-direction:column;gap:2px;min-width:0;margin:0}
-.param span{font-size:.66rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;padding-left:9px;
-            white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.param input{border-radius:999px;padding:5px 9px;font-size:.86rem;font-variant-numeric:tabular-nums}
-.hint{font-size:.72rem;color:var(--text-muted);margin:0}
-@media(max-width:520px){.pad{gap:6px}.cmd{padding:6px}.cmd>button{font-size:.8rem;padding:10px 4px}
- .params{grid-template-columns:1fr}}
+/* Narrow screens (phones, small tablets): one column, with Activity right under Safety, so the result of a
+   command is in view; the feed is capped and scrolls (newest first). */
+@media(max-width:1019px){
+ .shell>.main{display:contents}
+ .shell>.main>*{order:3;margin:0!important}
+ .shell>.main>.card:nth-child(-n+2){order:1}
+ .rail{order:2}
+ .rail>.card{height:210px;margin:0}.rail .log{min-height:0}
+}
+/* Phones: the header fits on two lines: brand, theme and sign-out, then the rover picker and My rovers. */
+@media(max-width:600px){
+ header{gap:8px}
+ header .brand .prod{display:none}
+ header button{padding:6px 10px;font-size:.8rem}
+ header .brand{order:1;flex:1}
+ header .themebtn,header .signout{order:2}
+ header .spacer{display:none}
+ header select,header .pill,header #myrovers{order:3}
+ header select{max-width:55vw}
+ header #myrovers{margin-left:auto}
+ header #whoami{order:4;flex-basis:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+.two{display:grid;gap:14px}@media(min-width:760px){.two{grid-template-columns:1fr 1fr}}.two>.card{margin-bottom:0}
+.two+.card,.two+.two{margin-top:14px}
+/* ---- status tiles ---- */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.tile{background:var(--page);border:1px solid var(--border);border-radius:10px;padding:9px 11px;min-width:0}
+.tile small{display:block;font-size:.66rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px}
+.tile b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile span{display:block;font-size:.74rem;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notice{margin:10px 0 0;padding:8px 11px;border-radius:8px;border:1px solid var(--warning);color:var(--text-primary);font-size:.84rem}
+.notice::before{content:"\26A0  ";color:var(--warning)}
+#t-trim{font-size:1rem;line-height:1.9rem}
+/* ---- controls ---- */
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>button{flex:1 1 120px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.estop button{width:100%;padding:14px 10px;font-size:1.05rem}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:420px}
+.pad button{padding:14px 4px}.pad .arrow{display:block;font-size:1.35rem;line-height:1.1}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px;max-width:420px}
+.fields label{margin:0}
+.hint{font-size:.72rem;color:var(--text-muted);margin:8px 0 0}
+/* ---- advanced: a button with its parameters underneath ---- */
+.adv{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+.cmd-card{background:var(--page);border:1px solid var(--border);border-radius:10px;padding:10px;
+ display:flex;flex-direction:column;gap:8px;min-width:0}
+.cmd-card>.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px}
+.cmd-card label{margin:0;font-size:.68rem}.cmd-card input{padding:6px 8px;font-size:.86rem;background:var(--surface-1)}
 /* ---- misc ---- */
 .log{font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;overflow:auto;color:var(--text-secondary);
     flex:1;min-height:160px}
@@ -73,60 +112,334 @@ label{display:block;font-size:.78rem;color:var(--text-secondary);margin:9px 0 4p
 .err{color:var(--critical)}.ok{color:var(--good)}.dim{color:var(--text-muted)}.warn{color:var(--warning)}
 .login{max-width:380px;margin:10vh auto}
 .hidden{display:none}
+/* ---- portal mode (sign-up app) vs bring-your-own-account ---- */
+body.portal-mode .byo,body:not(.portal-mode) .portal{display:none!important}
+a{color:var(--accent)}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);font-weight:600;cursor:pointer;font-size:inherit}
+.linkbtn:hover:not(:disabled){background:none}
+/* ---- landing ---- */
+.nav{display:flex;align-items:center;gap:10px;padding:6px 0 14px}
+.hero{display:grid;gap:26px;align-items:center;padding:26px 0 34px}
+@media(min-width:900px){.hero{grid-template-columns:1.05fr 1fr}}
+.hero h1{font-size:clamp(2rem,4.4vw,3.1rem);line-height:1.08;margin:0 0 14px;letter-spacing:-.5px}
+.hero p.lead{font-size:1.08rem;color:var(--text-secondary);margin:0 0 20px;max-width:560px}
+.hero img{width:100%;border-radius:16px;border:1px solid var(--border);display:block}
+.cta{display:flex;gap:10px;flex-wrap:wrap}.cta button{padding:12px 20px;font-size:1rem}
+.section{padding:22px 0}.section>h2{font-size:1.35rem;margin:0 0 14px}
+.features{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.features .card{margin:0}.features h3{margin:0 0 6px;font-size:1rem}.features p{margin:0;color:var(--text-secondary);font-size:.9rem}
+.steps{counter-reset:step;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.steps .card{margin:0;position:relative;padding-top:42px}
+.steps .card::before{counter-increment:step;content:counter(step);position:absolute;top:12px;left:16px;
+ width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:.85rem;
+ display:flex;align-items:center;justify-content:center}
+.steps h3{margin:0 0 6px;font-size:1rem}.steps p{margin:0;color:var(--text-secondary);font-size:.9rem}
+/* A product photo on white, matted so it sits in both themes. */
+.hero img.board{background:#fff;padding:14px}
+.gallery{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.gallery figure{margin:0}.gallery img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;border:1px solid var(--border);display:block}
+.gallery figcaption{font-size:.8rem;color:var(--text-muted);margin-top:5px}
+.links{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.links a{display:block;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1);
+ text-decoration:none;color:var(--text-primary);font-weight:600}
+.links a span{display:block;font-weight:400;font-size:.82rem;color:var(--text-muted)}
+/* ---- my rovers ---- */
+.empty{text-align:center;padding:34px 16px}.empty h2{font-size:1.2rem!important;text-transform:none!important;letter-spacing:0!important;color:var(--text-primary)!important}
+.empty .cta{justify-content:center;margin-top:16px}
+.devrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border)}
+.devrow:last-child{border-bottom:0}.devrow b{flex:1;min-width:140px}
+.devrow button{padding:7px 12px;font-size:.84rem}
+pre.cmd{background:var(--page);border:1px solid var(--border);border-radius:8px;padding:9px 11px;
+ font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:6px 0}
+#install-cmd{max-height:7.5em}
+.copyrow{display:flex;gap:8px;align-items:flex-start}.copyrow pre.cmd{flex:1;min-width:0}
+.copyrow button{margin:6px 0;padding:8px 12px;font-size:.84rem;white-space:nowrap}
+ol.howto{padding-left:20px;margin:6px 0 0}ol.howto li{margin:0 0 10px;color:var(--text-secondary);font-size:.9rem}
 footer{margin-top:20px;color:var(--text-muted);font-size:.76rem;text-align:center}
 </style></head><body><div class="wrap">
+
+<div id="landing" class="hidden">
+ <div class="nav">
+  <div class="brand">Avnet<span class="slash">/</span><span>IOTCONNECT</span><span class="prod">&nbsp;&middot; VENTUNO Q Rover</span></div>
+ </div>
+ <div class="hero">
+  <div>
+   <h1>A mecanum rover you can drive from anywhere</h1>
+   <p class="lead">Four mecanum wheels, each on its own motor, take this rover forward, sideways, diagonally and
+    around on the spot. It runs on one Arduino VENTUNO Q. Connect it to Avnet /IOTCONNECT and drive it from your
+    browser.</p>
+   <div class="cta">
+    <button class="go" data-go="signup">Create a free account</button>
+    <button class="go" data-go="login">Log in</button>
+   </div>
+  </div>
+  <img src="images/rover-profile.png" alt="The rover from the side, with the VENTUNO Q and motor shield on the top plate and a power bank below it">
+ </div>
+
+ <div class="hero">
+  <img class="board" src="images/ventuno-q.png" alt="Arduino VENTUNO Q board with its black heatsink">
+  <div>
+   <h1 style="font-size:clamp(1.6rem,3.2vw,2.3rem)">Powered by the Arduino VENTUNO Q</h1>
+   <p class="lead">The VENTUNO Q puts two processors on one board, and the rover uses both. The Qualcomm Dragonwing
+    side runs Linux and the cloud connection. The STM32 microcontroller drives the motors in real time.</p>
+   <div class="cta">
+    <a href="https://store.arduino.cc/products/ventuno-q" target="_blank" rel="noopener">See the board in the Arduino Store</a>
+   </div>
+  </div>
+ </div>
+
+ <div class="section">
+  <h2>What it does</h2>
+  <div class="features">
+   <div class="card"><h3>Moves in every direction</h3><p>Angled rollers on each wheel let the rover strafe, drive
+    diagonally and rotate in place without steering.</p></div>
+   <div class="card"><h3>Cloud control</h3><p>Drive it from this dashboard over /IOTCONNECT, down to the speed of each
+    wheel, with live status and the result of every command.</p></div>
+   <div class="card"><h3>Stops by itself</h3><p>Every move has a time limit that the microcontroller enforces, so the
+    rover stops even if the network drops mid-move.</p></div>
+   <div class="card"><h3>Runs untethered</h3><p>A USB-C power bank under the top plate powers the board and all four
+    motors.</p></div>
+  </div>
+ </div>
+
+ <div class="section">
+  <h2>Get started</h2>
+  <div class="steps">
+   <div class="card"><h3>Build the rover</h3><p>Get a VENTUNO Q, a motor shield and a mecanum chassis kit, then follow the
+    <a href="https://github.com/avnet-iotconnect/iotc-arduino-ventuno-q-rover#readme" target="_blank" rel="noopener">build guide</a>.</p></div>
+   <div class="card"><h3>Install the app</h3><p>Download and install the rover app on the VENTUNO Q with three
+    commands.</p></div>
+   <div class="card"><h3>Create your account</h3><p>Sign up here. You get your own private space in /IOTCONNECT.</p></div>
+   <div class="card"><h3>Add your rover</h3><p>Paste the certificate the rover prints, run the one command this site gives you,
+    and drive it from anywhere.</p></div>
+  </div>
+ </div>
+
+ <div class="section">
+  <h2>Up close</h2>
+  <div class="gallery">
+   <figure><img src="images/front-wheels.png" alt="Front view of the rover on its mecanum wheels" loading="lazy"><figcaption>Mecanum wheels, with rollers angled in mirrored pairs</figcaption></figure>
+   <figure><img src="images/rover-underside.png" alt="Underside of the rover showing four motors and a power bank" loading="lazy"><figcaption>Four motors, one per wheel, and the power bank</figcaption></figure>
+   <figure><img src="images/rear-wheels.png" alt="Rear view of the rover showing the motor wiring" loading="lazy"><figcaption>Motor wiring up to the shield on the board's headers</figcaption></figure>
+  </div>
+ </div>
+
+ <div class="section">
+  <h2>Learn more</h2>
+  <div class="links">
+   <a href="https://github.com/avnet-iotconnect/iotc-arduino-ventuno-q-rover" target="_blank" rel="noopener">GitHub repository<span>Source, build guide and app download</span></a>
+   <a href="https://github.com/avnet-iotconnect/iotc-arduino-ventuno-q-rover/blob/main/DEVELOPER.md" target="_blank" rel="noopener">Developer guide<span>How the rover works, and every command</span></a>
+   <a href="https://store.arduino.cc/products/ventuno-q" target="_blank" rel="noopener">Arduino VENTUNO Q<span>The board that runs the rover</span></a>
+   <a href="https://learn.adafruit.com/adafruit-motor-shield-v2-for-arduino" target="_blank" rel="noopener">Adafruit Motor Shield<span>The shield that drives the motors</span></a>
+   <a href="https://www.iotconnect.io/" target="_blank" rel="noopener">Avnet /IOTCONNECT<span>The IoT platform behind this site</span></a>
+  </div>
+ </div>
+ <footer>VENTUNO Q photo: Arduino. Rover demo by Avnet.</footer>
+</div>
+
+<div id="signupview" class="login hidden">
+ <div class="brand" style="justify-content:center;margin-bottom:16px;font-size:1.1rem">
+  Avnet<span class="slash">/</span><span>IOTCONNECT</span></div>
+ <p class="dim" style="text-align:center;margin-top:0">Create your account. You get your own private space in
+  /IOTCONNECT for your rovers.</p>
+ <div class="card">
+  <div class="two" style="gap:8px">
+   <div><label for="su-first">First name</label><input id="su-first" autocomplete="given-name"></div>
+   <div><label for="su-last">Last name</label><input id="su-last" autocomplete="family-name"></div>
+  </div>
+  <label for="su-email">Work email</label><input id="su-email" type="email" autocomplete="email">
+  <label for="su-company">Company</label><input id="su-company" autocomplete="organization">
+  <label for="su-password">Password</label><input id="su-password" type="password" autocomplete="new-password">
+  <p class="hint" style="margin-top:4px">8 or more characters, with an upper-case letter, a lower-case letter and a digit.</p>
+  <label for="su-password2">Confirm password</label><input id="su-password2" type="password" autocomplete="new-password">
+  <div id="su-code-row" class="hidden"><label for="su-code">Sign-up code</label><input id="su-code" autocomplete="off"></div>
+  <div id="su-captcha" class="hidden" style="margin-top:14px;min-height:65px"></div>
+  <button class="go" id="signupbtn" style="width:100%;margin-top:14px">Create account</button>
+  <div id="signupstatus" style="margin-top:10px;font-size:.85rem"></div>
+  <p class="dim" style="font-size:.76rem;margin-bottom:0">Your name, email and company are used to create your
+   /IOTCONNECT account, and Avnet may contact you about it.<span id="privacy"></span></p>
+ </div>
+ <p style="text-align:center;font-size:.9rem">Already have an account? <button class="linkbtn" data-go="login">Log in</button>
+  &middot; <button class="linkbtn" data-go="home">Back</button></p>
+</div>
+
+<div id="homeview" class="hidden">
+ <header>
+  <div class="brand">Avnet<span class="slash">/</span><span>IOTCONNECT</span><span class="prod">&nbsp;&middot; VENTUNO Q Rover</span></div>
+  <span class="spacer"></span>
+  <span class="dim" id="whoami" style="font-size:.85rem"></span>
+  <button class="ghost themebtn" title="Toggle light/dark">&#9788;</button>
+  <button class="ghost signout">Sign out</button>
+ </header>
+
+ <div class="card empty hidden" id="nodevices">
+  <h2>No rovers yet</h2>
+  <p class="dim" style="margin:6px auto 0;max-width:520px">Add your rover to drive it from anywhere through /IOTCONNECT.</p>
+  <div class="cta">
+   <button class="go addrover">Add a rover</button>
+  </div>
+ </div>
+
+ <div class="card hidden" id="devicelist">
+  <h2>My rovers</h2>
+  <div id="devrows"></div>
+  <div class="row" style="margin-top:12px">
+   <button class="go addrover">Add a rover</button>
+  </div>
+ </div>
+
+ <div class="card hidden" id="addcard">
+  <h2>Add a rover</h2>
+  <p class="sub">The rover makes its own key and certificate; the key never leaves it.</p>
+  <ol class="howto">
+   <li>Install the rover app on the VENTUNO Q, following the
+    <a href="https://github.com/avnet-iotconnect/iotc-arduino-ventuno-q-rover#readme" target="_blank" rel="noopener">build guide</a>.</li>
+   <li>Pick a Unique ID for the rover: letters, numbers and hyphens. It must be unique across every user, so include
+    your name, for example <code>rover-ann-1</code>.
+    <label for="add-uid">Unique ID</label><input id="add-uid" autocomplete="off" placeholder="rover-ann-1">
+    <label for="add-name">Name (optional)</label><input id="add-name" autocomplete="off" placeholder="Ann's rover"></li>
+   <li>Connect to the rover with <code>ssh arduino@&lt;board-ip&gt;</code> and run this command, which includes your
+    Unique ID:
+    <div class="copyrow"><pre class="cmd" id="cert-cmd">bash ~/ventuno-q-rover/iotconnect.sh cert <span id="cert-uid">MYUNIQUEID</span></pre>
+     <button class="copybtn" data-copy="cert-cmd">Copy</button></div>
+   </li>
+   <li>Paste the certificate it printed below.</li>
+  </ol>
+  <label for="add-cert">Certificate</label>
+  <textarea id="add-cert" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+  <div class="row" style="margin-top:12px">
+   <button class="go" id="addbtn">Add rover</button>
+   <button class="ghost" id="addcancel">Cancel</button>
+  </div>
+  <div id="addstatus" style="margin-top:10px;font-size:.85rem"></div>
+ </div>
+
+ <div class="card hidden" id="installcard">
+  <h2>Connect your rover</h2>
+  <p class="sub">One command installs <b id="install-uid"></b>'s /IOTCONNECT configuration on the rover. It holds only
+   IDs, no keys.</p>
+  <ol class="howto">
+   <li>Copy the command:
+    <pre class="cmd" id="install-cmd"></pre>
+    <button class="copybtn" id="copycmd" data-copy="install-cmd">Copy command</button></li>
+   <li>Paste it into the SSH window on the rover and press <b>Enter</b>.</li>
+   <li>The script checks that the configuration matches the rover's certificate, waits for the rover to connect and
+    prints <code>/IOTCONNECT connected.</code></li>
+  </ol>
+  <p class="hint">Prefer a file? <button class="linkbtn" id="installfile">Download iotcDeviceConfig.json</button>, run
+   <code>bash ~/ventuno-q-rover/iotconnect.sh config</code> on the rover, paste the file's contents, then press
+   <b>Enter</b> and <b>Ctrl+D</b>.</p>
+  <div class="row" style="margin-top:6px"><button class="go" id="installdone">Open the dashboard</button></div>
+ </div>
+</div>
 
 <div id="loginview" class="login">
  <div class="brand" style="justify-content:center;margin-bottom:16px;font-size:1.1rem">
   Avnet<span class="slash">/</span><span>IOTCONNECT</span></div>
- <p class="dim" style="text-align:center;margin-top:0">This dashboard works with anyone's /IOTCONNECT
+ <p class="dim byo" style="text-align:center;margin-top:0">This dashboard works with anyone's /IOTCONNECT
   account. Sign in with your own solution key, environment, email and password.</p>
+ <p class="dim portal" style="text-align:center;margin-top:0">Log in to drive your rover.</p>
  <div class="card">
+  <div class="byo">
   <label for="solkey">Solution key</label><input id="solkey" type="password" autocomplete="off">
   <label for="ioenv">Environment</label><input id="ioenv" autocomplete="off" placeholder="from Settings → Key Vault">
+  </div>
   <label for="email">Email</label><input id="email" type="email" autocomplete="username">
   <label for="password">Password</label><input id="password" type="password" autocomplete="current-password">
-  <label style="display:flex;align-items:center;gap:7px;margin-top:11px;font-weight:400;color:var(--text-secondary)">
+  <label class="byo" style="display:flex;align-items:center;gap:7px;margin-top:11px;font-weight:400;color:var(--text-secondary)">
    <input type="checkbox" id="rememberme" style="width:auto"> Remember the solution key/environment on this device
   </label>
-  <button id="loginbtn" style="width:100%;margin-top:14px">Sign in</button>
+  <button class="go" id="loginbtn" style="width:100%;margin-top:14px">Sign in</button>
   <div id="loginstatus" style="margin-top:10px;font-size:.85rem"></div>
-  <p class="dim" style="font-size:.76rem;margin-bottom:0">
-   The solution key and your password go straight to this dashboard's own backend over HTTPS, never to a
-   third party. The password is traded once for a session token; the solution key is resent with every
-   request, so it stays in this tab's session storage (or this browser's local storage, if you check the
-   box above) while you're signed in. Use a private window on a shared computer.
+  <p class="dim byo" style="font-size:.76rem;margin-bottom:0">
+   The solution key and password go to this dashboard's own backend over HTTPS. The password is traded once
+   for a session token. The solution key is resent with every request, so it stays in this tab's session
+   storage (or this browser's local storage, if you check the box above) while you're signed in.
+   Use a private window on a shared computer.
   </p>
  </div>
+ <p class="portal" style="text-align:center;font-size:.9rem">No account yet? <button class="linkbtn" data-go="signup">Sign up</button>
+  &middot; <button class="linkbtn" data-go="home">Back</button></p>
 </div>
 
 <div id="dash" class="hidden">
  <header>
   <div class="brand">Avnet<span class="slash">/</span><span>IOTCONNECT</span>
-   <span class="prod">&nbsp;&middot; Mecanum rover</span></div>
+   <span class="prod">&nbsp;&middot; VENTUNO Q Rover</span></div>
   <select id="devsel" title="Rover" autocomplete="off"></select>
   <span class="pill" id="livepill" title="Live while the rover's last telemetry (sent every 10 s) is under 30 s old">&hellip;</span>
   <span class="spacer"></span>
-  <button class="ghost" id="themebtn" title="Toggle light/dark">&#9788;</button>
-  <button class="ghost" id="logout">Sign out</button>
+  <button class="ghost portal" id="myrovers">My rovers</button>
+  <button class="ghost themebtn" id="themebtn" title="Toggle light/dark">&#9788;</button>
+  <button class="ghost signout" id="logout">Sign out</button>
  </header>
 
  <div class="shell">
-  <div>
+  <div class="main">
    <div class="card">
-    <h2>Drive</h2>
-    <p class="sub">Each move runs for its time, then the rover stops by itself.
-     Speed is a percent of full speed; time is in milliseconds (up to 10,000).</p>
-    <div class="pad" id="pad"></div>
+    <h2>Status</h2>
+    <p class="sub" id="statustime">Waiting for telemetry&hellip;</p>
+    <div class="tiles">
+     <div class="tile"><small>Motor shield</small><b id="t-shield">&mdash;</b><span id="t-shield-note">&nbsp;</span></div>
+     <div class="tile"><small>Last command</small><b id="t-cmd">&mdash;</b><span id="t-result">&nbsp;</span></div>
+     <div class="tile"><small>Running for</small><b id="t-up">&mdash;</b><span>since the app started</span></div>
+     <div class="tile"><small>Wheel trim %</small><b id="t-trim">&mdash;</b><span>FL FR RL RR</span></div>
+    </div>
+    <div class="notice hidden" id="notice"></div>
+   </div>
+
+   <div class="card">
+    <h2>Safety</h2>
+    <div class="estop"><button class="red" data-cmd="stop" title="Stops all four wheels at once">Stop</button></div>
+    <p class="hint">Every move also stops by itself at the end of its time, and when the rover loses its connection.</p>
+   </div>
+
+   <div class="two">
+    <div class="card">
+     <h2>Drive</h2>
+     <p class="sub">Each move runs for its time, then the rover stops. A new move replaces the one running.</p>
+     <div class="fields">
+      <label>Speed %<input id="speed" type="number" min="0" max="100" value="50"></label>
+      <label>Seconds<input id="seconds" type="number" min="0.1" max="10" step="0.1" value="1"></label>
+     </div>
+     <div class="pad">
+      <button class="go" data-diagonal="1 -1"><span class="arrow">&#8598;</span>Fwd-left</button>
+      <button class="go" data-travel="forward"><span class="arrow">&#8593;</span>Forward</button>
+      <button class="go" data-diagonal="1 1"><span class="arrow">&#8599;</span>Fwd-right</button>
+      <button class="go" data-travel="left"><span class="arrow">&#8592;</span>Left</button>
+      <button class="red" data-cmd="stop">Stop</button>
+      <button class="go" data-travel="right"><span class="arrow">&#8594;</span>Right</button>
+      <button class="go" data-diagonal="-1 -1"><span class="arrow">&#8601;</span>Back-left</button>
+      <button class="go" data-travel="backward"><span class="arrow">&#8595;</span>Back</button>
+      <button class="go" data-diagonal="-1 1"><span class="arrow">&#8600;</span>Back-right</button>
+      <button class="go" data-travel="rotate-left"><span class="arrow">&#8634;</span>Rotate left</button>
+      <span></span>
+      <button class="go" data-travel="rotate-right"><span class="arrow">&#8635;</span>Rotate right</button>
+     </div>
+    </div>
+    <div class="card">
+     <h2>Wheel direction test</h2>
+     <p class="sub">Set the rover on a box so its wheels spin freely. Each button spins one wheel forward for 2 seconds.</p>
+     <div class="grid2">
+      <button class="go" data-cmd="wheels" data-arg="30 0 0 0 2000">Front-left</button>
+      <button class="go" data-cmd="wheels" data-arg="0 30 0 0 2000">Front-right</button>
+      <button class="go" data-cmd="wheels" data-arg="0 0 30 0 2000">Rear-left</button>
+      <button class="go" data-cmd="wheels" data-arg="0 0 0 30 2000">Rear-right</button>
+     </div>
+     <p class="hint">If the wrong wheel spins, its motor is on the wrong channel. If the right wheel spins backward, swap
+      its two wires. See <a href="https://github.com/avnet-iotconnect/iotc-arduino-ventuno-q-rover#wheel-direction-test"
+      target="_blank" rel="noopener">Wheel Direction Test</a>.</p>
+     <h2 style="margin-top:16px">Trim</h2>
+     <p class="sub">Slows a wheel that runs faster than the others. Saved on the rover.</p>
+     <div id="trim"></div>
+    </div>
    </div>
 
    <div class="card">
     <h2>Advanced</h2>
-    <p class="sub">Combine forward, sideways and rotation speed, drive each wheel directly,
-     or trim a wheel that runs faster than the others (saved on the rover).</p>
+    <p class="sub">Combine forward, sideways and rotation, or set each wheel's speed. Negative values reverse the direction.</p>
     <div class="adv" id="adv"></div>
    </div>
-
   </div>
 
   <div class="rail">
@@ -137,24 +450,36 @@ footer{margin-top:20px;color:var(--text-muted);font-size:.76rem;text-align:cente
   </div>
  </div>
 
- <footer>VENTUNO Q mecanum rover + /IOTCONNECT &middot; checks if the rover is live every 5s</footer>
+ <footer>Mecanum rover on Arduino VENTUNO Q + /IOTCONNECT &middot; refreshes every 3 s</footer>
 </div>
 
 <script>
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const PRIVACY_URL="";
 const PLATFORM="aws";
-const MAX_MS=10000;   // MAX_DURATION_MS in app/python/rover_commands.py
-const S={token:null,solutionKey:null,env:null,devices:[],device:null,deviceIndex:null,
-        commands:{},cmdsByTpl:{},poll:null,booting:false};
+// The backend (lambda_function.py, deployed with deploy.sh). GitHub Pages serves this page.
+// Fixed here on purpose: a link must not be able to send the sign-in form somewhere else.
+const API_BASE="https://bohv7h3jr3.execute-api.us-east-1.amazonaws.com/";
+const LIVE_S=30;  // telemetry every 10 s (app/python/main.py)
+const S={token:null,solutionKey:null,env:null,devices:[],device:null,
+        commands:{},cmdsByTpl:{},poll:null,booting:false,seen:null,pending:{},fastPoll:null,
+        portal:false,signupCode:false,captcha:"",captchaWidget:null,me:null};
+// /IOTCONNECT sometimes delivers a command seconds late, or only when the next one is sent. Each command
+// carries an id; it's re-sent with the same id until the rover's telemetry shows it, and the rover runs
+// only the first copy that arrives (app/python/command_delivery.py). Telemetry follows a command by about a second.
+// Older rovers would read the id as an extra argument, so it's only added for a rover whose telemetry
+// version says "tagged commands"; until telemetry arrives, commands go without one.
+const RESEND_S=3,MAX_SENDS=4,FAST_POLL_MS=1000;
 
 /* ---------- theme ---------- */
 try{const t=localStorage.getItem("dashTheme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}
-$("themebtn").onclick=()=>{
+const toggleTheme=()=>{
  const next=(document.documentElement.getAttribute("data-theme")||"dark")==="dark"?"light":"dark";
  document.documentElement.setAttribute("data-theme",next);
  try{localStorage.setItem("dashTheme",next);}catch(e){}
 };
+document.querySelectorAll(".themebtn").forEach(b=>b.onclick=toggleTheme);
 
 /* ---------- log ---------- */
 function log(m,cls){
@@ -172,28 +497,26 @@ async function api(p,o){
  if(S.solutionKey)o.headers["X-Iotc-Solution-Key"]=S.solutionKey;
  if(S.env)o.headers["X-Iotc-Env"]=S.env;
  o.headers["X-Iotc-Pf"]=PLATFORM;
- const r=await fetch("api/dash/"+p,o);
+ const r=await fetch(API_BASE+"api/dash/"+p,o);
  const j=await r.json().catch(()=>({error:"bad response"}));
  if(!r.ok)throw new Error(j.error||("HTTP "+r.status));
  return j;
 }
 
-/* ---------- auth ----------
-   {token,solutionKey,env} lives in sessionStorage so a page refresh resumes.
-   With "remember" checked, solutionKey/env (never the password or token) are
-   also kept in localStorage, only to pre-fill those two fields next time. */
+/* ---------- auth ---------- */
 try{
  const r=JSON.parse(localStorage.getItem("dashRemember")||"null");
  if(r){$("solkey").value=r.solutionKey||"";$("ioenv").value=r.env||"";$("rememberme").checked=true;}
 }catch(e){}
 $("loginbtn").onclick=async()=>{
  const email=$("email").value.trim(),password=$("password").value;
- const solutionKey=$("solkey").value.trim(),env=$("ioenv").value.trim();
- if(!solutionKey||!env){$("loginstatus").innerHTML='<span class="err">Enter your solution key and environment.</span>';return}
+ const solutionKey=S.portal?"":$("solkey").value.trim(),env=S.portal?"":$("ioenv").value.trim();
+ if(!S.portal&&(!solutionKey||!env)){$("loginstatus").innerHTML='<span class="err">Enter your solution key and environment.</span>';return}
  if(!email||!password){$("loginstatus").innerHTML='<span class="err">Enter your email and password.</span>';return}
  $("loginbtn").disabled=true;$("loginstatus").innerHTML="Signing in&hellip;";
  try{
   const j=await api("login",{method:"POST",body:JSON.stringify({email,password,solutionKey,env,pf:PLATFORM})});
+  if(S.portal){startSession(j.token);$("password").value="";await enterPortal();return}
   S.token=j.token;S.solutionKey=solutionKey;S.env=env;
   sessionStorage.setItem("dashSession",JSON.stringify({token:S.token,solutionKey,env}));
   if($("rememberme").checked)localStorage.setItem("dashRemember",JSON.stringify({solutionKey,env}));
@@ -201,153 +524,417 @@ $("loginbtn").onclick=async()=>{
   await boot();
  }catch(e){$("loginstatus").innerHTML='<span class="err">'+esc(e.message)+'</span>';$("loginbtn").disabled=false}
 };
-$("logout").onclick=()=>{sessionStorage.removeItem("dashSession");location.reload()};
+document.querySelectorAll(".signout").forEach(b=>b.onclick=()=>{
+ sessionStorage.removeItem("dashSession");location.hash="";location.reload();
+});
 
 async function boot(){
- // An auto-resumed session and a manual sign-in can both get here while the
- // slow /bootstrap call is in flight; only the first one may finish, or the
- // second silently resets the device the user picked in between.
+ // An auto-resumed session and a manual sign-in can both get here while /bootstrap is in flight.
  if(S.booting)return;
  S.booting=true;
  let b;
  try{b=await api("bootstrap");}
- catch(e){$("loginstatus").innerHTML='<span class="err">'+esc(e.message)+'</span>';$("loginbtn").disabled=false;S.booting=false;return}
+ catch(e){
+  S.booting=false;
+  if(S.portal&&!$("homeview").classList.contains("hidden"))return alert(e.message);
+  $("loginstatus").innerHTML='<span class="err">'+esc(e.message)+'</span>';$("loginbtn").disabled=false;return;
+ }
+ S.devices=b.devices;S.cmdsByTpl=b.commandsByTemplate||{};
+ if(S.portal&&!b.devices.length){S.booting=false;showHome();return}
  if(!b.devices.length){
   $("loginstatus").innerHTML='<span class="err">No device on this account uses the vqrover template. '
-   +'Create the rover device from the template in templates/ventuno-rover-template.json.</span>';
+   +'Create the rover device from templates/ventuno-rover-template.json.</span>';
   $("loginbtn").disabled=false;S.booting=false;return;
  }
  S.devices=b.devices;S.cmdsByTpl=b.commandsByTemplate||{};
  $("devsel").innerHTML=S.devices.map((d,i)=>'<option value="'+i+'">'+esc(d.uniqueId)+'</option>').join("");
  $("devsel").onchange=()=>selectDevice(+$("devsel").value);
- $("loginview").classList.add("hidden");$("dash").classList.remove("hidden");
- log("signed in &mdash; "+S.devices.length+" device(s) available","ok");
- selectDevice(0);
- if(!S.poll)S.poll=setInterval(checkLive,5000);
+ showView("dash");
+ if(!S.signedInLogged)log("signed in &mdash; "+S.devices.length+" device(s) available","ok");
+ S.signedInLogged=true;
+ selectDevice(Math.max(0,S.devices.findIndex(d=>d.uniqueId===S.wantDevice)));
+ S.booting=false;
+ if(!S.poll)S.poll=setInterval(refresh,3000);
 }
 function selectDevice(i){
- S.device=S.devices[i];S.deviceIndex=i;S.commands=S.cmdsByTpl[S.device.templateGuid]||{};
+ S.device=S.devices[i];S.commands=S.cmdsByTpl[S.device.templateGuid]||{};S.seen=null;S.pending={};S.tagged=false;clearStatus();
  $("devsel").value=String(i);
  log("viewing <b>"+esc(S.device.uniqueId)+"</b>","ok");
- checkLive();
+ refresh();
 }
-(async function tryResume(){
+
+/* ---------- views ----------
+   Portal mode (the backend's /config says so): a product page, sign-up, and "My rovers" for adding and
+   removing rovers, all in the one /IOTCONNECT account the backend is locked to. Otherwise this is the
+   bring-your-own-account dashboard: sign in with your own solution key and environment. */
+const VIEWS=["landing","loginview","signupview","homeview","dash"];
+function showView(id){
+ VIEWS.forEach(v=>$(v).classList.toggle("hidden",v!==id));
+ if(id==="signupview")loadCaptcha();
+ if(id!=="dash"&&S.poll){clearInterval(S.poll);S.poll=null;}
+ window.scrollTo(0,0);
+}
+/* Cloudflare Turnstile on the sign-up form, when the backend has a site key. The backend
+   checks the token with Cloudflare before creating anything; a token works once. */
+function loadCaptcha(){
+ if(!S.captcha||S.captchaWidget!==null||$("turnstile-js"))return;
+ $("su-captcha").classList.remove("hidden");
+ window.onTurnstileLoad=()=>{
+  S.captchaWidget=turnstile.render("#su-captcha",{sitekey:S.captcha,
+   theme:document.documentElement.dataset.theme==="light"?"light":"dark"});
+ };
+ const js=document.createElement("script");
+ js.id="turnstile-js";js.async=true;js.defer=true;
+ js.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad";
+ js.onerror=()=>{$("signupstatus").innerHTML='<span class="err">The CAPTCHA couldn\'t load. Check your connection or ad blocker, then reload the page.</span>'};
+ document.head.appendChild(js);
+}
+function captchaToken(){
+ return S.captchaWidget!==null&&window.turnstile?turnstile.getResponse(S.captchaWidget)||"":"";
+}
+function resetCaptcha(){if(S.captchaWidget!==null&&window.turnstile)turnstile.reset(S.captchaWidget)}
+function routeSignedOut(){
+ const h=location.hash.replace("#","");
+ if(!S.portal)return showView("loginview");
+ showView(h==="login"?"loginview":h==="signup"?"signupview":"landing");
+}
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{
+ const to=b.dataset.go;location.hash=to==="home"?"":to;
+});
+window.addEventListener("hashchange",()=>{if(!S.token)routeSignedOut()});
+function startSession(token){
+ S.token=token;S.solutionKey=null;S.env=null;
+ sessionStorage.setItem("dashSession",JSON.stringify({token,portal:true}));
+ history.replaceState(null,"",location.pathname);
+}
+(async function init(){
+ try{const c=await api("config");S.portal=!!c.portal;S.signupCode=!!c.signupCode;S.captcha=c.captcha||"";}
+ catch(e){S.portal=false;}  // an older backend has no /config
+ document.body.classList.toggle("portal-mode",S.portal);
+ $("su-code-row").classList.toggle("hidden",!S.signupCode);
+ if(PRIVACY_URL)$("privacy").innerHTML=' See the <a href="'+esc(PRIVACY_URL)+'" target="_blank" rel="noopener">privacy policy</a>.';
  let sess=null;
  try{sess=JSON.parse(sessionStorage.getItem("dashSession")||"null");}catch(e){}
- if(sess&&sess.token&&sess.solutionKey&&sess.env){
+ if(S.portal&&sess&&sess.token&&sess.portal){S.token=sess.token;return enterPortal();}
+ if(!S.portal&&sess&&sess.token&&sess.solutionKey&&sess.env){
   S.token=sess.token;S.solutionKey=sess.solutionKey;S.env=sess.env;
-  await boot();
+  return boot();
  }
+ routeSignedOut();
 })();
 
-/* ---------- commands ----------
-   Each entry renders as a button with its parameters as labeled fields
-   underneath. Limits match what the rover accepts (app/python/rover_commands.py),
-   so an out-of-range value is caught here instead of in a failed ack this
-   page doesn't read back. Diagonals are "move" with equal forward/sideways
-   parts, so the moving pair runs at the chosen speed. */
-const SPEED={key:"speed",label:"Speed %",min:0,max:100,def:50};
-const TIME={key:"ms",label:"Time ms",min:1,max:MAX_MS,def:1000};
-const half=v=>Math.round(v/2);
-const DIAG=(f,r)=>p=>"move "+(f*half(p.speed))+" "+(r*half(p.speed))+" "+p.ms;
-const PAD=[
- {label:"Forward-left",arrow:"&#8598;",params:[SPEED,TIME],cmd:"move",build:DIAG(1,-1)},
- {label:"Forward",arrow:"&#8593;",params:[SPEED,TIME],cmd:"forward",build:p=>"forward "+p.speed+" "+p.ms},
- {label:"Forward-right",arrow:"&#8599;",params:[SPEED,TIME],cmd:"move",build:DIAG(1,1)},
- {label:"Left",arrow:"&#8592;",params:[SPEED,TIME],cmd:"left",build:p=>"left "+p.speed+" "+p.ms},
- {label:"Stop",stop:true,params:[],cmd:"stop",build:()=>"stop"},
- {label:"Right",arrow:"&#8594;",params:[SPEED,TIME],cmd:"right",build:p=>"right "+p.speed+" "+p.ms},
- {label:"Backward-left",arrow:"&#8601;",params:[SPEED,TIME],cmd:"move",build:DIAG(-1,-1)},
- {label:"Backward",arrow:"&#8595;",params:[SPEED,TIME],cmd:"backward",build:p=>"backward "+p.speed+" "+p.ms},
- {label:"Backward-right",arrow:"&#8600;",params:[SPEED,TIME],cmd:"move",build:DIAG(-1,1)},
- {label:"Rotate left",arrow:"&#8634;",params:[SPEED,TIME],cmd:"rotate-left",build:p=>"rotate-left "+p.speed+" "+p.ms},
- {label:"Rotate right",arrow:"&#8635;",params:[SPEED,TIME],cmd:"rotate-right",col:3,build:p=>"rotate-right "+p.speed+" "+p.ms},
-];
-const WHEELS=(min,max,def)=>["fl","fr","rl","rr"].map(k=>({key:k,label:k.toUpperCase()+" %",min,max,def}));
-const ADV=[
- {label:"Move",cmd:"move",params:[{key:"f",label:"Forward %",min:-100,max:100,def:40},
-  {key:"r",label:"Right %",min:-100,max:100,def:40},TIME],build:p=>"move "+p.f+" "+p.r+" "+p.ms},
- {label:"Drive",cmd:"drive",params:[{key:"f",label:"Forward %",min:-100,max:100,def:40},
-  {key:"r",label:"Right %",min:-100,max:100,def:0},{key:"t",label:"Rotate %",min:-100,max:100,def:20},TIME],
-  build:p=>"drive "+p.f+" "+p.r+" "+p.t+" "+p.ms},
- {label:"Wheels",cmd:"wheels",params:[...WHEELS(-100,100,30),TIME],
-  build:p=>"wheels "+p.fl+" "+p.fr+" "+p.rl+" "+p.rr+" "+p.ms},
- {label:"Trim",cmd:"trim",params:WHEELS(50,100,100),build:p=>"trim "+p.fl+" "+p.fr+" "+p.rl+" "+p.rr},
-];
+/* ---------- portal: sign-up ---------- */
+const PASSWORD_RE=/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,64}$/;
+$("signupbtn").onclick=async()=>{
+ const st=$("signupstatus"),v=id=>$(id).value.trim();
+ const body={firstName:v("su-first"),lastName:v("su-last"),email:v("su-email"),company:v("su-company"),
+  password:$("su-password").value,code:v("su-code"),tz:Intl.DateTimeFormat().resolvedOptions().timeZone||""};
+ const fail=m=>{st.innerHTML='<span class="err">'+m+'</span>'};
+ if(!body.firstName||!body.lastName)return fail("Enter your first and last name.");
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email))return fail("Enter a valid email address.");
+ if(!PASSWORD_RE.test(body.password))return fail("The password needs 8 or more characters, with an upper-case letter, a lower-case letter and a digit.");
+ if(body.password!==$("su-password2").value)return fail("The passwords don't match.");
+ if(S.signupCode&&!body.code)return fail("Enter the sign-up code.");
+ if(S.captcha){body.captcha=captchaToken();if(!body.captcha)return fail("Complete the CAPTCHA check above the button.");}
+ $("signupbtn").disabled=true;st.innerHTML="Creating your account&hellip; this takes a few seconds.";
+ try{
+  const j=await api("signup",{method:"POST",body:JSON.stringify(body)});
+  $("su-password").value=$("su-password2").value="";
+  if(!j.token){st.innerHTML='<span class="ok">Account created. Please log in.</span>';location.hash="login";return}
+  startSession(j.token);
+  await enterPortal();
+ }catch(e){fail(esc(e.message));resetCaptcha()}
+ finally{$("signupbtn").disabled=false}
+};
 
-function renderCommands(list,host){
- host.innerHTML="";
- list.forEach(c=>{
-  const card=document.createElement("div");card.className="cmd"+(c.stop?" stop":"");
-  if(c.col)card.style.gridColumn=c.col;
-  const btn=document.createElement("button");
-  if(c.stop)btn.className="red";
-  btn.innerHTML=(c.arrow?'<span class="arrow">'+c.arrow+'</span>':'')+esc(c.label);
-  card.appendChild(btn);
-  const inputs={};
-  if(c.params.length){
-   const row=document.createElement("div");row.className="params";
-   c.params.forEach(p=>{
-    const id="p"+Math.random().toString(36).slice(2,9);
-    row.insertAdjacentHTML("beforeend",'<label class="param" for="'+id+'"><span>'+esc(p.label)+'</span>'
-     +'<input id="'+id+'" type="number" inputmode="numeric" min="'+p.min+'" max="'+p.max+'" value="'+p.def
-     +'" title="'+p.min+' to '+p.max+'"></label>');
-    inputs[p.key]=()=>$(id);
-   });
-   card.appendChild(row);
-  }else{
-   card.insertAdjacentHTML("beforeend",'<p class="hint">Stops all wheels immediately.</p>');
-  }
-  btn.onclick=()=>withBusy(btn,async()=>{
-   const values={};
-   c.params.forEach(p=>{values[p.key]=requireInt(inputs[p.key]().value,p.min,p.max,c.label+" "+p.label)});
-   await send(c.cmd,c.build(values).slice(c.cmd.length).trim());
-  });
-  host.appendChild(card);
- });
+/* ---------- portal: my rovers ---------- */
+async function enterPortal(){
+ try{
+  const [me,b]=await Promise.all([api("me"),api("bootstrap")]);
+  S.me=me;S.devices=b.devices;S.cmdsByTpl=b.commandsByTemplate||{};
+ }catch(e){
+  // An expired or rejected token: back to the log-in form.
+  sessionStorage.removeItem("dashSession");S.token=null;
+  showView("loginview");$("loginbtn").disabled=false;
+  $("loginstatus").innerHTML='<span class="err">'+esc(e.message)+'. Please log in again.</span>';
+  return;
+ }
+ $("whoami").textContent=S.me.email||"";
+ if(S.devices.length)return boot();
+ showHome();
 }
-function requireInt(value,min,max,label){
- const s=String(value).trim();
- if(!/^-?\d+$/.test(s))throw new Error(label+" must be a whole number.");
- const n=parseInt(s,10);
+function showHome(){
+ if(S.poll){clearInterval(S.poll);S.poll=null;}
+ const n=S.devices.length,manage=!!(S.me&&S.me.canManageDevices);
+ $("nodevices").classList.toggle("hidden",n>0);
+ $("devicelist").classList.toggle("hidden",n===0);
+ $("devrows").innerHTML=S.devices.map((d,i)=>'<div class="devrow"><b>'+esc(d.uniqueId)+'</b>'
+  +'<button class="go" data-open="'+i+'">Open dashboard</button>'
+  +(manage?'<button class="go" data-config="'+i+'">Configuration</button>'
+   +'<button class="red ghost" data-remove="'+i+'">Remove</button>':'')+'</div>').join("");
+ document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{S.wantDevice=S.devices[+b.dataset.open].uniqueId;boot()});
+ document.querySelectorAll("[data-config]").forEach(b=>b.onclick=()=>openInstall(S.devices[+b.dataset.config].uniqueId,b));
+ document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>removeRover(S.devices[+b.dataset.remove].uniqueId,b));
+ document.querySelectorAll(".addrover").forEach(b=>b.classList.toggle("hidden",!manage));
+ if(!manage&&n===0)$("nodevices").querySelector("p").textContent=
+  "This account wasn't created on this site, so add rovers in the /IOTCONNECT console.";
+ showView("homeview");
+}
+$("myrovers").onclick=()=>showHome();
+async function reloadDevices(){
+ const b=await api("bootstrap");S.devices=b.devices;S.cmdsByTpl=b.commandsByTemplate||{};
+}
+function saveFile(name,obj){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)+"\n"],{type:"application/json"}));
+ const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+// The rover installs its iotcDeviceConfig.json from one pasted command: the JSON goes in base64, so the line has no
+// quotes or newlines to break, and iotconnect.sh reads it as a file through bash process substitution. iotconnect.sh
+// checks the file's uid against the rover's certificate before installing it.
+// ~/ventuno-q-rover is the folder the app's download ZIP extracts to, whatever its version.
+const KIT_DIR="~/ventuno-q-rover";
+function installCommand(cfg){
+ const bytes=new TextEncoder().encode(JSON.stringify(cfg));
+ const b64=btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(""));
+ return "bash "+KIT_DIR+"/iotconnect.sh config <(echo '"+b64+"' | base64 -d)";
+}
+function showInstall(uid,cfg){
+ S.installCfg=cfg;
+ $("install-uid").textContent=uid;
+ $("install-cmd").textContent=installCommand(cfg);
+ $("copycmd").textContent="Copy command";
+ $("addcard").classList.add("hidden");
+ $("installcard").classList.remove("hidden");$("installcard").scrollIntoView({behavior:"smooth"});
+}
+async function openInstall(uid,btn){
+ btn.disabled=true;
+ try{showInstall(uid,await api("device/config?uniqueId="+encodeURIComponent(uid)));}
+ catch(e){alert(e.message)}
+ finally{btn.disabled=false}
+}
+// Every box people copy from has a button: data-copy names the element whose text it copies.
+document.querySelectorAll("[data-copy]").forEach(b=>{
+ b.dataset.label=b.textContent;
+ b.onclick=async()=>{
+  const el=$(b.dataset.copy);
+  try{await navigator.clipboard.writeText(el.textContent);b.textContent="Copied \u2713";}
+  catch(e){
+   // No clipboard access (an old browser, or not HTTPS): select the text for Ctrl+C.
+   const r=document.createRange();r.selectNodeContents(el);
+   const sel=getSelection();sel.removeAllRanges();sel.addRange(r);b.textContent="Press Ctrl+C to copy";
+  }
+  setTimeout(()=>{b.textContent=b.dataset.label},3000);
+ };
+});
+$("installfile").onclick=()=>saveFile("iotcDeviceConfig.json",S.installCfg);
+async function removeRover(uid,btn){
+ if(!confirm("Remove "+uid+" from your account? It disconnects from /IOTCONNECT, and adding it back needs a new "
+  +"certificate setup."))return;
+ btn.disabled=true;
+ try{await api("device/remove",{method:"POST",body:JSON.stringify({uniqueId:uid})});await reloadDevices();showHome();}
+ catch(e){alert(e.message);btn.disabled=false}
+}
+document.querySelectorAll(".addrover").forEach(b=>b.onclick=()=>{
+ $("installcard").classList.add("hidden");
+ $("addcard").classList.remove("hidden");$("addstatus").textContent="";$("add-uid").focus();
+});
+$("addcancel").onclick=()=>$("addcard").classList.add("hidden");
+$("add-uid").oninput=()=>{$("cert-uid").textContent=$("add-uid").value.trim()||"MYUNIQUEID"};
+$("addbtn").onclick=async()=>{
+ const st=$("addstatus"),uniqueId=$("add-uid").value.trim(),displayName=$("add-name").value.trim();
+ const certificate=$("add-cert").value.trim();
+ const fail=m=>{st.innerHTML='<span class="err">'+m+'</span>'};
+ if(!/^[A-Za-z0-9][A-Za-z0-9-]{2,39}$/.test(uniqueId))return fail("The Unique ID needs 3-40 letters, numbers and hyphens.");
+ if(!certificate.startsWith("-----BEGIN CERTIFICATE-----")||!certificate.endsWith("-----END CERTIFICATE-----"))
+  return fail("Paste the whole certificate, from -----BEGIN CERTIFICATE----- to -----END CERTIFICATE-----.");
+ $("addbtn").disabled=true;st.innerHTML="Adding your rover&hellip;";
+ try{
+  const j=await api("device/add",{method:"POST",body:JSON.stringify({uniqueId,displayName,certificate})});
+  $("add-uid").value=$("add-name").value=$("add-cert").value="";$("cert-uid").textContent="MYUNIQUEID";
+  $("addcard").classList.add("hidden");
+  await reloadDevices();S.wantDevice=uniqueId;showHome();
+  showInstall(uniqueId,j.config);
+ }catch(e){fail(esc(e.message))}
+ finally{$("addbtn").disabled=false}
+};
+$("installdone").onclick=()=>boot();
+
+/* ---------- commands ----------
+   Values are checked against the rover's limits (app/python/rover_commands.py) before sending.
+   The rover reports each command's outcome in its next telemetry (cmd_result), which confirms it
+   arrived and which the Activity log shows. */
+function requireNumber(value,min,max,label,whole){
+ const n=Number(String(value).trim());
+ if(whole&&!Number.isInteger(n))throw new Error(label+" must be a whole number.");
+ if(String(value).trim()===""||!Number.isFinite(n))throw new Error(label+" must be a number.");
  if(n<min||n>max)throw new Error(label+" must be between "+min+" and "+max+".");
  return n;
+}
+function newCmdId(){
+ const a=new Uint8Array(10);crypto.getRandomValues(a);
+ return Array.from(a,b=>"abcdefghijklmnopqrstuvwxyz0123456789"[b%36]).join("");
 }
 async function send(cmd,value){
  const guid=S.commands[cmd];
  if(!guid)throw new Error('command "'+cmd+'" is not in this device\'s template');
- await api("command",{method:"POST",body:JSON.stringify({deviceGuid:S.device.guid,commandGuid:guid,value:value||""})});
+ if(!S.tagged){
+  await api("command",{method:"POST",body:JSON.stringify({deviceGuid:S.device.guid,commandGuid:guid,value:value||""})});
+  log("sent <b>"+esc(cmd)+"</b>"+(value?" "+esc(value):""));
+  return;
+ }
+ // A newer command replaces the ones still waiting for confirmation: re-sending an old move after a Stop would
+ // set the rover off again. Moves and trims only replace their own kind.
+ for(const old of Object.values(S.pending))if((old.cmd==="trim")===(cmd==="trim"))delete S.pending[old.id];
+ const p={id:newCmdId(),cmd,value:value||"",guid,device:S.device,sends:0,last:0};
+ if(await transmit(p)){S.pending[p.id]=p;startFastPoll();}
  log("sent <b>"+esc(cmd)+"</b>"+(value?" "+esc(value):""));
+}
+async function transmit(p){
+ p.sends++;p.last=Date.now();
+ const r=await api("command",{method:"POST",body:JSON.stringify({deviceGuid:p.device.guid,commandGuid:p.guid,value:p.value,cmdId:p.id})});
+ // An older backend sends the command without the tag; re-sending that would run it again.
+ return r.tagged===true;
+}
+// While a command is unconfirmed: telemetry every second, and a re-send every RESEND_S.
+function startFastPoll(){
+ if(S.fastPoll)return;
+ S.fastPoll=setInterval(async()=>{
+  const now=Date.now();
+  for(const p of Object.values(S.pending)){
+   if(p.device!==S.device){delete S.pending[p.id];continue}
+   if(now-p.last<RESEND_S*1000||p.busy)continue;
+   if(p.sends>=MAX_SENDS){
+    delete S.pending[p.id];
+    log("The rover didn't confirm <b>"+esc(p.cmd)+"</b>"+(p.value?" "+esc(p.value):"")+" after "+p.sends
+     +" tries. Check that it's online; /IOTCONNECT may be delaying commands.","err");
+    continue;
+   }
+   p.busy=true;
+   try{await transmit(p);log("re-sent <b>"+esc(p.cmd)+"</b> (not confirmed yet)","dim");}
+   catch(e){log(esc(e.message),"err")}
+   finally{p.busy=false}
+  }
+  if(!Object.keys(S.pending).length){clearInterval(S.fastPoll);S.fastPoll=null;return}
+  refresh();
+ },FAST_POLL_MS);
 }
 async function withBusy(btn,fn){
  btn.disabled=true;const prev=btn.innerHTML;
- try{await fn();btn.innerHTML="&#10003; sent";setTimeout(()=>{btn.innerHTML=prev;btn.disabled=false},700);}
+ try{await fn();btn.innerHTML="&#10003; sent";setTimeout(()=>{btn.innerHTML=prev;btn.disabled=false},600);}
  catch(e){btn.innerHTML="failed";log(esc(e.message),"err");setTimeout(()=>{btn.innerHTML=prev;btn.disabled=false},1400);}
 }
-renderCommands(PAD,$("pad"));
-renderCommands(ADV,$("adv"));
+document.querySelectorAll("[data-cmd]").forEach(btn=>{
+ btn.onclick=()=>withBusy(btn,()=>send(btn.dataset.cmd,btn.dataset.arg||""));
+});
+const getMove=()=>({speed:requireNumber($("speed").value,0,100,"Speed",true),
+ ms:Math.round(requireNumber($("seconds").value,.1,10,"Seconds")*1000)});
+document.querySelectorAll("[data-travel]").forEach(btn=>{
+ btn.onclick=()=>withBusy(btn,()=>{const m=getMove();return send(btn.dataset.travel,m.speed+" "+m.ms)});
+});
+// A diagonal is "move" with equal forward and sideways parts, so the two wheels that turn run at the chosen speed.
+document.querySelectorAll("[data-diagonal]").forEach(btn=>{
+ btn.onclick=()=>withBusy(btn,()=>{
+  const m=getMove(),parts=btn.dataset.diagonal.split(" ").map(sign=>+sign*Math.round(m.speed/2));
+  return send("move",parts.join(" ")+" "+m.ms);
+ });
+});
 
-/* ---------- live indicator ----------
-   The rover publishes telemetry every 10 s, so it counts as live while its
-   newest message is under 30 s old. */
-async function checkLive(){
+/* ---------- advanced and trim ----------
+   Each entry is a button with its parameters as labeled fields underneath. */
+const percent=(label,def)=>({label:label+" %",min:-100,max:100,def,whole:true});
+const SECONDS={label:"Seconds",min:.1,max:10,def:1,step:.1,scale:1000};
+const WHEELS=["FL","FR","RL","RR"];
+const ADVANCED=[
+ {label:"Move",cmd:"move",params:[percent("Forward",40),percent("Right",40),SECONDS]},
+ {label:"Drive",cmd:"drive",params:[percent("Forward",40),percent("Right",0),percent("Rotate",20),SECONDS]},
+ {label:"Wheels",cmd:"wheels",params:[...WHEELS.map(w=>percent(w,30)),SECONDS]},
+];
+const TRIM=[{label:"Save trim",cmd:"trim",params:WHEELS.map(w=>({label:w+" %",min:50,max:100,def:100,whole:true}))}];
+function renderCommands(list,host){
+ list.forEach(c=>{
+  const card=document.createElement("div");card.className="cmd-card";
+  const btn=document.createElement("button");btn.className="go";btn.textContent=c.label;
+  const row=document.createElement("div");row.className="params";
+  const inputs=c.params.map(p=>{
+   const label=document.createElement("label"),input=document.createElement("input");
+   Object.assign(input,{type:"number",min:p.min,max:p.max,step:p.step||1,value:p.def,title:p.min+" to "+p.max});
+   label.append(p.label,input);row.append(label);
+   return input;
+  });
+  btn.onclick=()=>withBusy(btn,()=>send(c.cmd,c.params.map((p,i)=>
+   Math.round(requireNumber(inputs[i].value,p.min,p.max,c.label+" "+p.label,p.whole)*(p.scale||1))).join(" ")));
+  card.append(btn,row);host.append(card);
+  c.inputs=inputs;
+ });
+}
+renderCommands(ADVANCED,$("adv"));
+renderCommands(TRIM,$("trim"));
+
+/* ---------- telemetry ---------- */
+function setText(id,text){$(id).textContent=text??"—";}
+async function refresh(){
  if(!S.device)return;
  const forDevice=S.device;
  const pill=$("livepill");
- try{
-  const t=await api("telemetry?guid="+encodeURIComponent(forDevice.guid)+"&duid="+encodeURIComponent(forDevice.uniqueId));
-  if(S.device!==forDevice)return; // another device was picked while this was in flight
-  const isLive=t.age_s!==null&&t.age_s!==undefined&&t.age_s<30;
-  pill.textContent=isLive?"live":(t.age_s==null?"no data":"offline "+formatAge(t.age_s));
-  pill.className="pill "+(isLive?"live":"dead");
- }catch(e){
-  pill.textContent="error";pill.className="pill dead";
-  log(esc(e.message),"err");
+ let t;
+ try{t=await api("telemetry?guid="+encodeURIComponent(forDevice.guid)+"&duid="+encodeURIComponent(forDevice.uniqueId));}
+ catch(e){pill.textContent="error";pill.className="pill dead";log(esc(e.message),"err");return}
+ if(S.device!==forDevice)return;  // another device was picked while this was in flight
+ const isLive=t.age_s!=null&&t.age_s<LIVE_S;
+ pill.textContent=isLive?"live":(t.age_s==null?"no data":"offline "+formatAge(t.age_s));
+ pill.className="pill "+(isLive?"live":"dead");
+ if(t.latest)renderStatus(t.latest,t.time,isLive);
+ renderResults(t.history||[]);
+}
+const shortCommand=cmd=>String(cmd||"").replace(TAG_RE,"");
+function renderStatus(v,time,isLive){
+ S.tagged=/tagged commands/.test(v.version||"");
+ $("statustime").textContent=(isLive?"Updated ":"Last report ")+(time?new Date(time.slice(0,19)+"Z").toLocaleTimeString():"");
+ const isShieldOk=Number(v.drv)===1;
+ setText("t-shield",isShieldOk?"OK":"not found");
+ setText("t-shield-note",isShieldOk?"ready to drive":"moves are refused");
+ setText("t-cmd",shortCommand(v.cmd)||"none yet");$("t-cmd").title=shortCommand(v.cmd);
+ setText("t-result",v.cmd_result||"\u00a0");$("t-result").title=v.cmd_result||"";
+ setText("t-up",v.up!=null?formatDuration(v.up):null);
+ const trim=[v.tfl,v.tfr,v.trl,v.trr];
+ setText("t-trim",trim.every(t=>t!=null)?trim.join(" "):null);
+ // Start the trim fields from what the rover has saved, once per rover, so later edits aren't overwritten.
+ if(!S.trimLoaded&&trim.every(t=>t!=null)){TRIM[0].inputs.forEach((input,i)=>{input.value=trim[i]});S.trimLoaded=true;}
+ $("notice").classList.toggle("hidden",isShieldOk);
+ $("notice").textContent="The rover can't find its motor shield. Check that the shield sits fully on the board's headers, then restart the board.";
+}
+function clearStatus(){
+ S.trimLoaded=false;
+ ["t-shield","t-cmd","t-up","t-trim"].forEach(id=>setText(id,null));
+ ["t-shield-note","t-result"].forEach(id=>setText(id,"\u00a0"));
+ $("statustime").textContent="Waiting for telemetry\u2026";$("notice").classList.add("hidden");
+}
+// Each command result the rover reported, from the telemetry history: confirms pending commands and
+// logs each result once. Results already there when the device was picked aren't logged.
+const TAG_RE=/\s?#([A-Za-z0-9]{6,16})@\d+$/;
+function renderResults(history){
+ const first=S.seen===null;
+ if(first)S.seen=new Set();
+ for(const h of history){
+  if(!h.cmd||!h.cmd_result)continue;
+  const key=h.cmd+"|"+h.cmd_result;
+  if(S.seen.has(key))continue;
+  S.seen.add(key);
+  const m=TAG_RE.exec(h.cmd),id=m&&m[1];
+  const expired=h.cmd_result.startsWith("failed: expired");
+  if(id&&S.pending[id]&&!expired)delete S.pending[id];  // an expired copy doesn't count: its re-send will run
+  if(first||h.cmd_result==="ok: already received"||expired)continue;
+  log("rover: <b>"+esc(h.cmd.replace(TAG_RE,""))+"</b> &rarr; "+esc(h.cmd_result),h.cmd_result.startsWith("ok")?"ok":"err");
  }
 }
 function formatAge(s){
  s=Math.round(s);
  return s<120?s+"s":s<7200?Math.round(s/60)+"m":Math.round(s/3600)+"h";
+}
+function formatDuration(s){
+ const h=Math.floor(s/3600),m=Math.floor(s%3600/60);
+ return h>=48?Math.floor(h/24)+" days":h?h+" h "+m+" min":m?m+" min":Math.round(s)+" s";
 }
 
 </script>

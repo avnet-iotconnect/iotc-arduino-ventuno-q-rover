@@ -9,26 +9,25 @@ The STM32 microcontroller runs an Arduino sketch that drives the four motors thr
 The two talk over Arduino's Bridge.
 
 Each wheel has its own motor channel, so the rover drives forward and backward, strafes sideways,
-moves diagonally and rotates in place, from movement commands sent by a web dashboard
-(or the /IOTCONNECT console). Every move runs for a set time and then stops.
+moves diagonally and rotates in place, from movement commands sent over the cloud.
+Every move runs for a set time and then stops.
 The rover publishes its status (motor shield health, last command, uptime, wheel trim) to
 /IOTCONNECT every 10 seconds.
+
+You create an account, onboard the rover and drive it on one website, the
+[VENTUNO Q Rover /IOTCONNECT Solution](https://rover.app.iotconnect.io/).
 
 <img src="media/rover-profile.png" width="500"/>
 
 ## Table of Contents
 
 1. [Prerequisites](#1-prerequisites)
-2. [Get the Demo Source](#2-get-the-demo-source)
-3. [Cloud Account Setup](#3-cloud-account-setup)
-4. [Import the Device Template](#4-import-the-device-template)
-5. [Board First-Time Setup](#5-board-first-time-setup)
-6. [Generate the Device Certificate](#6-generate-the-device-certificate)
-7. [Create the Device in /IOTCONNECT](#7-create-the-device-in-iotconnect)
-8. [Assembling the Rover](#8-assembling-the-rover)
-9. [Install the Rover App](#9-install-the-rover-app)
-10. [Run the Demo](#10-run-the-demo)
-11. [Resources](#11-resources)
+2. [Board First-Time Setup](#2-board-first-time-setup)
+3. [Assembling the Rover](#3-assembling-the-rover)
+4. [Install the Rover App](#4-install-the-rover-app)
+5. [Connect to /IOTCONNECT](#5-connect-to-iotconnect)
+6. [Run the Demo](#6-run-the-demo)
+7. [Resources](#7-resources)
 
 ## 1. Prerequisites
 
@@ -68,66 +67,15 @@ To drive the rover around without a power cord, power it from a USB-C PD power b
 
 ### Software
 
-1. **Linux/macOS:** `ssh`, `scp` and `tar`, which come with the OS
-2. **Windows 10/11:** PowerShell 5.1+, plus the OpenSSH client and `tar`, which come with Windows
+1. A PC with `ssh`, which comes with Linux, macOS and Windows 10/11
+2. A web browser
 
 > [!NOTE]
 > The VENTUNO Q only powers up from a USB-C PD supply of 9V or more, the barrel jack (12-24V) or the
 > screw terminal (7-24V). A PC's USB-C port or a plain 5V USB charger won't start it,
 > and the board's red fault LED blinks instead.
 
-## 2. Get the Demo Source
-
-Download [ventuno-q-rover.zip](https://avnetpublicaccess.s3.us-east-1.amazonaws.com/ventuno-q-rover.zip) and extract it.
-
-The commands in this guide are run from the extracted `ventuno-q-rover` folder.
-
-On Windows, PowerShell blocks scripts downloaded from the internet by default.
-Allow them for the current PowerShell window with:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-```
-
-## 3. Cloud Account Setup
-
-An /IOTCONNECT account with an **AWS backend** is required. If you need to create an account, a
-**free trial subscription** is available — no credit card required:
-
-- Sign
-  up: [https://subscription.iotconnect.io/subscribe?cloud=aws](https://subscription.iotconnect.io/subscribe?cloud=aws)
-  (see
-  the [AWS Marketplace option](https://github.com/avnet-iotconnect/avnet-iotconnect.github.io/blob/main/documentation/iotconnect/subscription/iotconnect_aws_marketplace.md)
-  if you prefer)
-- Log in: [https://console.iotconnect.io/login](https://console.iotconnect.io/login)
-
-> [!NOTE]
-> Be sure to check your SPAM folder for the temporary password after registering if you don't see
-> it after a couple of minutes.
-
-## 4. Import the Device Template
-
-The template defines the rover's telemetry and its movement commands.
-
-1. Log in at [console.iotconnect.io](https://console.iotconnect.io).
-2. Open the **Device** module:
-
-   <img src="https://raw.githubusercontent.com/avnet-iotconnect/iotc-python-lite-sdk-demos/main/common/media/device-page.png" width="300"/>
-
-3. At the bottom of the page, click **Templates**:
-
-   <img src="https://raw.githubusercontent.com/avnet-iotconnect/iotc-python-lite-sdk-demos/main/common/media/templates-button.png" width="500"/>
-
-4. Click **Create Template**:
-
-   <img src="https://raw.githubusercontent.com/avnet-iotconnect/iotc-python-lite-sdk-demos/main/common/media/create-template-button.png" width="300"/>
-
-5. Click **Import**, and select
-   [`templates/ventuno-rover-template.json`](templates/ventuno-rover-template.json):
-
-   <img src="https://raw.githubusercontent.com/avnet-iotconnect/iotc-python-lite-sdk-demos/main/common/media/import-button.png" width="300"/>
-
-## 5. Board First-Time Setup
+## 2. Board First-Time Setup
 
 The board's first-time setup runs on its own desktop, so it needs a monitor, keyboard and mouse.
 
@@ -141,63 +89,7 @@ The board's first-time setup runs on its own desktop, so it needs a monitor, key
 
 The monitor, keyboard and mouse can then come off. The board reconnects to Wi-Fi after every power-up.
 
-## 6. Generate the Device Certificate
-
-The rover authenticates to /IOTCONNECT with its own certificate.
-This step creates the certificate and its private key on the board itself, so the key never leaves the
-rover, and prints the certificate for the next step.
-
-Replace `MYUNIQUEID` with a Unique ID of your own choosing for this device, e.g. `my-rover`.
-It can contain letters, numbers and hyphens. You'll reuse it when creating the device in /IOTCONNECT.
-Replace `arduino.local` with your board's name or IP address if it's different, and enter the board's
-password when asked.
-
-**Linux/macOS:**
-```bash
-bash tools/setup_rover.sh cert --duid MYUNIQUEID --board arduino.local
-```
-
-**Windows (PowerShell):**
-```powershell
-.\tools\setup_rover.ps1 cert -Duid MYUNIQUEID -Board arduino.local
-```
-
-The script prints the device certificate, from `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`.
-Running it again prints the same certificate instead of creating a new one.
-
-## 7. Create the Device in /IOTCONNECT
-
-1. In the /IOTCONNECT console, go to the **Device** page and click **Create Device**:
-
-   <img src="https://raw.githubusercontent.com/avnet-iotconnect/iotc-python-lite-sdk-demos/main/common/media/create-device-button.png" width="300"/>
-
-2. Set the Unique ID and Device Name:
-
-   <img src="https://raw.githubusercontent.com/avnet-iotconnect/iotc-python-lite-sdk-demos/main/common/media/device-name.png" width="700"/>
-
-   - **Unique ID**: the **exact same** `MYUNIQUEID` value you passed to the script in Step 6
-   - **Device Name**: a display name for the /IOTCONNECT console, which can use spaces
-
-3. Select your **Entity**:
-
-   <img src="https://raw.githubusercontent.com/avnet-iotconnect/iotc-python-lite-sdk-demos/main/common/media/select-entity.png" width="400"/>
-
-4. Select the `vqrover` template you imported in [Step 4](#4-import-the-device-template):
-
-   <img src="https://raw.githubusercontent.com/avnet-iotconnect/iotc-python-lite-sdk-demos/main/common/media/template-name.png" width="500"/>
-
-5. Under **Device Certificate**, choose **Use my certificate**, and paste the certificate the script printed,
-   including the `BEGIN` and `END` lines:
-
-   <img src="https://raw.githubusercontent.com/avnet-iotconnect/iotc-python-lite-sdk-demos/main/common/media/use-my-cert.png" width="400"/>
-
-6. Click **Save & View**.
-7. On the device page, click the paper-and-cog icon above **Connection Info** to download the device
-   configuration file, and save it as `iotcDeviceConfig.json` in the `ventuno-q-rover` folder:
-
-   <img src="https://raw.githubusercontent.com/avnet-iotconnect/iotc-python-lite-sdk-demos/main/common/media/paper-and-cog.png" width="400"/>
-
-## 8. Assembling the Rover
+## 3. Assembling the Rover
 
 Follow
 [this assembly guide video](https://www.amazon.com/live/video/0834f4dc06c44533a88f57900d84450c?ref_=cm_sw_cp_r_ib_dt_UfI0sVFk76dT1)
@@ -309,7 +201,7 @@ For each motor:
 </table>
 
 Which of a motor's two wires goes to which screw doesn't matter at this point. It only sets the direction
-the wheel spins, which the direction test in [Step 10](#wheel-direction-test) checks.
+the wheel spins, which the direction test in [Step 6](#wheel-direction-test) checks.
 
 ### Motor Power
 
@@ -352,117 +244,108 @@ A wire caught in a mecanum wheel's rollers can stall the motor or pull a joint a
 
 <img src="media/rover-underside.png" width="500"/>
 
-## 9. Install the Rover App
+## 4. Install the Rover App
 
-With the board powered and on Wi-Fi, run the setup script.
-It copies the rover app and `iotcDeviceConfig.json` to the board, builds the app and starts it.
-It also sets the app to start whenever the board boots.
+With the board powered and on Wi-Fi, connect to it from your PC over SSH. Use the IP address from Step 2,
+and enter the board's password when asked:
 
-Replace `arduino.local` with your board's name or IP address if it's different.
-Enter the board's password when asked. The script asks for it twice.
-
-**Linux/macOS:**
 ```bash
-bash tools/setup_rover.sh install --config iotcDeviceConfig.json --board arduino.local
+ssh arduino@<board-ip>
 ```
 
-**Windows (PowerShell):**
-```powershell
-.\tools\setup_rover.ps1 install -Config iotcDeviceConfig.json -Board arduino.local
+Then download and run the installer on the board:
+
+```bash
+curl -fLO https://avnetpublicaccess.s3.us-east-1.amazonaws.com/ventuno-q-rover-2.0.0.zip
+python3 -m zipfile -e ventuno-q-rover-2.0.0.zip .
+bash ventuno-q-rover/install.sh
 ```
 
-The first build takes a few minutes. When it finishes, the script prints the rover's first log lines:
+The first build takes a few minutes. When it finishes, the installer prints the motor shield's status:
 
 ```
-Building and starting the rover app. The first build takes a few minutes...
-The rover app starts by itself whenever the board boots.
-
-[main] motor shield: shield ok, duty 0 0 0 0
-[main] /IOTCONNECT connected
+motor shield: shield ok, duty 0 0 0 0
+The rover app is installed and running. It starts by itself whenever the board boots.
 ```
 
 If it prints `no motor shield` instead, check that the shield sits fully on the board's headers.
 
+Keep the extracted `ventuno-q-rover` folder and the SSH session. Step 5 uses both.
+
 > [!TIP]
-> To update the rover app later, run the same command again.
+> To update the rover app later, run the same commands again.
+> The rover's certificate, configuration and wheel trim are kept.
 
-## 10. Run the Demo
+## 5. Connect to /IOTCONNECT
 
-The rover app starts running as soon as the setup script finishes, and starts again by itself every time
-the board boots.
+The last step moves from this guide to the **VENTUNO Q Rover /IOTCONNECT Solution**, a website where you create a
+free account, onboard your rover to [Avnet /IOTCONNECT](https://www.iotconnect.io/) and drive it.
 
+<p align="center">
+  <a href="https://rover.app.iotconnect.io/"><img src="media/open-solution-button.svg" width="820" alt="Click here to open the Rover /IOTCONNECT Solution"></a>
+</p>
+
+The Solution walks you through these steps and shows the exact commands.
+
+1. **Create your account.** Click **Create a free account**. You get your own private space in /IOTCONNECT for
+   your rovers.
+2. **Add your rover.** Click **Add a rover** and choose a Unique ID for it, made of letters, numbers and hyphens.
+   It must be unique across every user, so include your name, for example `rover-ann-1`. On the board, run:
+
+   ```bash
+   bash ~/ventuno-q-rover/iotconnect.sh cert <your-unique-id>
+   ```
+
+   The rover creates its own key and certificate. The key stays on the board. Paste the printed certificate, from
+   `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`, into the form and click **Add rover**.
+3. **Install the configuration.** The Solution shows one command with your rover's configuration built in.
+   Click **Copy command**, paste it into the SSH window and press **Enter**. Wait for `/IOTCONNECT connected.`
+4. **Open the dashboard.** Click **Open the dashboard**. The indicator next to your rover's name shows **live**.
+
+To check the connection later, run `bash ~/ventuno-q-rover/iotconnect.sh status` on the board.
+
+To use an /IOTCONNECT account of your own instead, see [docs/own-account.md](docs/own-account.md).
+
+## 6. Run the Demo
+
+The rover app starts by itself every time the board boots.
 To drive the rover without a power cord, move the board's USB-C cable from the power supply to the
-power bank. The board restarts, and the rover app starts by itself about a minute later.
+power bank. The board restarts, and the rover app starts about a minute later.
 
-The rover publishes its status every 10 seconds, which you can watch on the device's **Live Data** tab
-in the /IOTCONNECT console:
+Log in to the [Solution](https://rover.app.iotconnect.io/) to open the dashboard:
 
-```json
-{"drv": 1, "cmd": "forward 50 1000", "up": 754, "tfl": 100, "tfr": 100, "trl": 100, "trr": 100}
-```
+<img src="media/solution-dashboard.png" width="800"/>
 
-| Field | Meaning |
+| Panel | Contents |
 |---|---|
-| `drv` | Motor shield status (`0` not found, `1` OK) |
-| `cmd` | The last command the rover accepted |
-| `up` | Seconds since the rover app started. Dropping back to 0 means it restarted |
-| `tfl` / `tfr` / `trl` / `trr` | Speed trim (%) of each wheel, see [Calibration](#calibration) |
+| Status | Motor shield health, the last command and its result, time since the app started, and wheel trim |
+| Safety | **Stop** stops all four wheels |
+| Drive | Forward, backward, sideways, diagonals and rotation, at the **Speed %** and for the **Seconds** you set |
+| Wheel direction test | Spins one wheel at a time, see [below](#wheel-direction-test) |
+| Trim | The speed trim of each wheel, see [Calibration](#calibration) |
+| Advanced | `move` and `drive` mix directions, and `wheels` sets each wheel's speed |
+| Activity | Every command sent, and the result the rover reported for it |
 
-### Web Dashboard
+If /IOTCONNECT is slow to deliver a command, the dashboard sends it again after 3 seconds, and the rover runs it
+only once. **My rovers** adds and removes rovers, and shows a rover's configuration command again.
 
-<img src="media/dashboard-drive.png" width="700"/>
-
-You can use this AWS-hosted dashboard to drive the rover. Open
-[the dashboard](https://ggdhq09rvj.execute-api.us-east-1.amazonaws.com) and
-sign in with your own /IOTCONNECT solution key, environment, email and password.
-
-The dashboard has three panels:
-
-- The **Drive** panel has a button for each direction (forward, backward, left, right, the four
-  diagonals and rotating left and right) with labeled **Speed %** and **Time ms** fields underneath
-  each one, plus **Stop**. Each move runs for its time and then stops by itself.
-- The **Advanced** panel exposes `move` (any mix of forward and sideways speed), `drive` (forward,
-  sideways and rotation together), `wheels` (each wheel's speed directly) and `trim`.
-- The **Activity** log lists every command sent.
-
-<img src="media/dashboard-advanced.png" width="550"/>
-
-> [!NOTE]
-> This dashboard is already deployed and hosted, so you don't need an AWS account to use it.
-> To host your own copy, see [dashboard/README.md](dashboard/README.md).
-> The same commands can also be sent from the device's **Commands** tab in the /IOTCONNECT console.
-> See [DEVELOPER.md](DEVELOPER.md#rover-commands) for the full command reference.
-
-### Sending Commands
-
-The dashboard's buttons send the common moves. Any command, such as `wheels 30 0 0 0 2000`, can also
-be sent from the device's **Commands** tab in the /IOTCONNECT console. Select the command (`wheels`),
-enter the rest (`30 0 0 0 2000`) as its parameter, and click **Execute Command**.
-The dashboard's **Advanced** panel has the same `wheels`, `drive` and `trim` commands with a field
-for each value.
+See [DEVELOPER.md](DEVELOPER.md#rover-commands) for the full command and telemetry reference.
 
 ### Wheel Direction Test
 
-Set the rover on a box or cup so its wheels spin freely, then send each of these.
-Every one should spin a single wheel **forward** for 2 seconds:
-
-| Command | Wheel |
-|---|---|
-| `wheels 30 0 0 0 2000` | front-left |
-| `wheels 0 30 0 0 2000` | front-right |
-| `wheels 0 0 30 0 2000` | rear-left |
-| `wheels 0 0 0 30 2000` | rear-right |
+Set the rover on a box or cup so its wheels spin freely, then press each button in the dashboard's
+**Wheel direction test** panel. Each one should spin the wheel it names **forward** for 2 seconds.
 
 - **The wrong wheel spins:** that motor is on the wrong channel. Check it against the table in
   [Motor Wiring](#motor-wiring).
 - **The right wheel spins backward:** swap that motor's two wires on its terminal block.
 
-Then put the rover on the floor and try `forward 40`, `right 40`, `move 25 25` (diagonal)
-and `rotate-right 40`.
+Then put the rover on the floor, set **Speed %** to 40, and try **Forward**, **Right**, **Fwd-right**
+and **Rotate right**.
 
-- **`right 40` moves the rover left:** all four wheels are on the wrong corners.
+- **Right moves the rover left:** all four wheels are on the wrong corners.
   Swap FL with FR and RL with RR. See [Wheel Orientation](#wheel-orientation).
-- **`right 40` turns the rover, barely moves it or makes it shudder:** two of the wheels are on the wrong corners.
+- **Right turns the rover, barely moves it or makes it shudder:** two of the wheels are on the wrong corners.
   Check each wheel against [Wheel Orientation](#wheel-orientation).
 
 > [!TIP]
@@ -472,22 +355,25 @@ and `rotate-right 40`.
 ### Calibration
 
 Some rovers drift because one wheel runs faster than the others.
-`trim FL FR RL RR` sets each wheel's speed as a percent (50-100) of what a move asks for.
-On a good surface, send `forward 50 2000`, `left 50 2000` and `right 50 2000` and watch the drift:
+The **Trim** fields set each wheel's speed as a percent (50-100) of what a move asks for.
+On a good surface, set **Speed %** to 50 and **Seconds** to 2, press **Forward**, **Left** and **Right**, and watch
+the drift:
 
 - **Curves right going forward:** the left wheels are stronger. Lower FL and RL in steps of about 5,
-  starting with `trim 95 100 95 100`. Curving left is the opposite.
+  starting with FL 95, FR 100, RL 95, RR 100. Curving left is the opposite.
 - **Drifts forward going left and backward going right:** the front-right and rear-left wheels are stronger.
-  Lower FR and RL, starting with `trim 100 95 95 100`. The opposite drift means lowering FL and RR.
+  Lower FR and RL, starting with FL 100, FR 95, RL 95, RR 100. The opposite drift means lowering FL and RR.
 
-Repeat until the rover drives and strafes straight. The rover saves the trim and keeps it after a restart.
-Send `trim 100 100 100 100` to clear it.
+Click **Save trim** after each change, and repeat until the rover drives and strafes straight.
+The rover keeps the trim after a restart. Set all four fields to 100 to clear it.
 
-## 11. Resources
+## 7. Resources
 
+- [VENTUNO Q Rover /IOTCONNECT Solution](https://rover.app.iotconnect.io/), to onboard and drive your rover
+- [docs/own-account.md](docs/own-account.md), for using your own /IOTCONNECT account instead of the Solution
 - [DEVELOPER.md](DEVELOPER.md), covering the app's architecture, the full command and telemetry reference,
   and how to change the wheel layout. Not needed just to run the demo.
-- [dashboard/README.md](dashboard/README.md), the web dashboard's own documentation (architecture, deployment)
+- [dashboard/README.md](dashboard/README.md), the Solution's own documentation (architecture, deployment)
   for whoever maintains or hosts it. Not needed just to use it.
 - [Arduino VENTUNO Q](https://store.arduino.cc/products/ventuno-q) and
   [Arduino App Lab](https://docs.arduino.cc/software/app-lab/)

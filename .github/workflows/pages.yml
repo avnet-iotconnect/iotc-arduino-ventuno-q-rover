@@ -1,0 +1,48 @@
+# Publishes the rover /IOTCONNECT Solution (dashboard/dashboard.html), and the photos its product
+# page shows, to GitHub Pages:
+#   https://rover.app.iotconnect.io/
+# The page calls the backend API at its API_BASE constant. The backend is deployed separately
+# (dashboard/deploy.sh).
+#
+# One-time setup: Settings -> Pages -> Build and deployment -> Source: GitHub Actions, then
+# Custom domain: rover.app.iotconnect.io.
+name: Solution on GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - dashboard/dashboard.html
+      - media/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the site
+        run: |
+          mkdir -p _site/images
+          cp dashboard/dashboard.html _site/index.html
+          cp media/rover-profile.png media/ventuno-q.png media/front-wheels.png media/rear-wheels.png \
+             media/rover-underside.png _site/images/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
